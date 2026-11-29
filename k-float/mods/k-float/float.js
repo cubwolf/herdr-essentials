@@ -94,7 +94,10 @@ export const float = {
    *    collapseAnchor? ("top-right": the corner that stays put; or "top-left", "bottom-right", "bottom-left"),
    *    frame? (true: the system's title bar; without it, elements with data-float-drag move the window,
    *      its outer 6 pixels resize it (not while collapsed), and the page draws its own buttons: float.close(), float.minimize()),
-   *    taskbar? (false), minimized? (false; the helper writes it back, set false to bring the window back) };
+   *    taskbar? (false), minimized? (false; the helper writes it back, set false to bring the window back),
+   *    focus? (false; true: on opening, or turning true in an update, the window comes to the front with
+   *      the keyboard in its page, an `autofocus` field ready to type in; the helper writes it back as
+   *      false, so update(id, { focus: true }) asks again. Helper 0.3.0 or newer) };
    *  x, y, width, height in logical pixels. */
   async open(spec) {
     const { id, ...rest } = spec ?? {};
