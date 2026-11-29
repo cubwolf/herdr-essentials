@@ -40,7 +40,7 @@ Left to right, top to bottom (`layouts/k-main.json`):
 
 ## Watch out
 
-- Shipped mods and layouts are overwritten at every start: keep the clones under new names (`k-` here) and point the layout at them.
+- Shipped mods and layouts are overwritten at every start: keep the clones under new names and point the layout at them. Here the prefix is `k-`, for **kit**: every mod in this repo is a piece of the herdr-essentials kit.
 - Two mods can't import each other: shared code is copied (`model.js` and icons in `k-agents` and `k-pane`, `k-attach` here and in its own package) and must be kept equal.
 - A copy of a mod in a popup (menus) can't reach the bar's instance: they talk through `shared` keys (`k-tabs.do`).
 - The tab bar's list, folded spaces and hidden items are per profile (`localStorage` / `shared.json` of that App home).

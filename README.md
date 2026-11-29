@@ -53,7 +53,7 @@ herdr-app do layout.switch --name k-main      # 換過去;回原樣:--name main(
 - App 會在每個 mod 目錄自動寫入 `gpui-kit.d.ts`、`jsconfig.json`,已在 `.gitignore`。
 
 herdr-app 本身沒有同步 mod 的功能,每台機器都要 clone + `./install.sh` 一次。
-內建 mod / layout 每次啟動會被 Herdr 覆蓋,所以一律用 `k-` 前綴的複本。以 herdr-app 0.1.16 的內建版為底。
+`k-` 是 **kit**:每個 mod 都是 herdr-essentials 這套工具組的零件(`k-` stands for **kit**: every mod here is a piece of the herdr-essentials kit)。前綴也讓它們跟內建的分開:內建 mod / layout 每次啟動會被 Herdr 覆蓋,所以改過的一律是 `k-` 前綴的複本。以 herdr-app 0.1.16 的內建版為底。
 
 ## k-chat plugin(Claude Code)
 
