@@ -231,6 +231,10 @@ struct Spec {
     collapse_anchor: String,
     /// Written here when the person minimizes the window; a mod sets it to false to bring it back.
     minimized: bool,
+    /// Take the keyboard: on open, or when it turns true in an update, the window comes to the front
+    /// and its page gets the focus (an `autofocus` field too). Once done it is written back as false,
+    /// so the next `true` asks again.
+    focus: bool,
 }
 
 impl Default for Spec {
@@ -255,6 +259,7 @@ impl Default for Spec {
             collapsed_height: COLLAPSED_SIDE,
             collapse_anchor: "top-right".into(),
             minimized: false,
+            focus: false,
         }
     }
 }
@@ -375,6 +380,8 @@ struct Float {
     moved: Option<Instant>,
     resized: Option<Instant>,
     focused: bool,
+    /// `focus` was asked: give the page the keyboard again once it has loaded (for `autofocus`).
+    focus_pending: bool,
     /// The active window overlaps this one (only looked at while `behind_opacity` is set).
     behind: bool,
     /// The mouse is over this window (only looked at while `hover_opacity` is set), and when it
@@ -689,11 +696,14 @@ fn run(dir: &Path) -> Result<(), String> {
                 }
             }
             Event::UserEvent(UserEvent::Loaded(id)) => {
-                if let Some(f) = floats.values().find(|f| f.id == id) {
+                if let Some(f) = floats.values_mut().find(|f| f.id == id) {
                     push_data(f);
                     push_collapsed(f);
                     if picking {
                         push_pick(f, true);
+                    }
+                    if std::mem::take(&mut f.focus_pending) {
+                        take_focus(&dir, f);
                     }
                     emit(&dir, &id, json!({ "type": "ready" }));
                 }
@@ -838,7 +848,8 @@ fn open(
         .with_inner_size(LogicalSize::new(shown.0, shown.1))
         .with_always_on_top(spec.topmost)
         .with_decorations(spec.frame)
-        .with_focused(false);
+        // Only a window asked to take the keyboard gets it on opening (`focus`).
+        .with_focused(spec.focus);
     if let (Some(x), Some(y)) = (spec.x, spec.y) {
         builder = builder.with_position(LogicalPosition::new(x, y));
     }
@@ -863,8 +874,9 @@ fn open(
     let (ipc_id, ipc_proxy) = (id.to_string(), proxy.clone());
     let (load_id, load_proxy) = (id.to_string(), proxy.clone());
     let webview_builder = WebViewBuilder::new_with_web_context(context)
-        // A window that appears must not take the keyboard from what the person is typing in.
-        .with_focused(false)
+        // A window that appears must not take the keyboard from what the person is typing in,
+        // unless its spec asks for it (`focus`).
+        .with_focused(spec.focus)
         .with_initialization_script(&page_api(id, spec.frame, spec.collapsed))
         .with_html(&spec.html)
         .with_ipc_handler(move |request| {
@@ -904,6 +916,7 @@ fn open(
         shown: f64::NAN,
         warned: false,
         minimize_asked: None,
+        focus_pending: spec.focus,
     })
 }
 
@@ -957,6 +970,7 @@ fn apply(dir: &Path, f: &mut Float, spec: Spec) {
     if spec.click_through != old.click_through {
         click_through(dir, f, spec.click_through);
     }
+    let focus = spec.focus && !old.focus;
     if spec.html != old.html {
         // The page reloads; Loaded pushes the data again.
         if let Err(e) = f.webview.load_html(&spec.html) {
@@ -973,6 +987,26 @@ fn apply(dir: &Path, f: &mut Float, spec: Spec) {
     }
     // Last: on Windows the changes above rewrite the window's styles, and the see-through one with them.
     show_opacity(dir, f, cfg!(windows));
+    if focus {
+        // A page that reloads gets it again once loaded.
+        f.focus_pending = f.spec.html != old.html;
+        take_focus(dir, f);
+    }
+}
+
+/// Brings the window to the front with the keyboard in its page (`focus`), then writes `focus`
+/// back as false so a later `true` asks again.
+fn take_focus(dir: &Path, f: &mut Float) {
+    if f.window.is_minimized() {
+        f.window.set_minimized(false);
+    }
+    f.window.set_visible(true);
+    f.window.set_focus();
+    let _ = f.webview.focus();
+    // `autofocus` only works while the page loads; once loaded, do what it would have done.
+    let _ = f.webview.evaluate_script("var e = document.querySelector('[autofocus]'); if (e) e.focus();");
+    f.spec.focus = false;
+    remember(dir, f);
 }
 
 /// Takes the window's minimized state into the spec (the person minimized or restored it).
@@ -1385,6 +1419,9 @@ fn remember(dir: &Path, f: &Float) {
     spec.insert("height".into(), json!(f.spec.height));
     if f.spec.minimized || spec.contains_key("minimized") {
         spec.insert("minimized".into(), json!(f.spec.minimized));
+    }
+    if spec.contains_key("focus") {
+        spec.insert("focus".into(), json!(f.spec.focus));
     }
     if f.spec.collapsed || spec.contains_key("collapsed") {
         spec.insert("collapsed".into(), json!(f.spec.collapsed));

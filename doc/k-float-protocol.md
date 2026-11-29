@@ -89,10 +89,11 @@ k-float --version
 | `collapseAnchor` | `"top-right"` | 收合 / 還原時不動的那個角:`top-right`、`top-left`、`bottom-right`、`bottom-left` |
 | `taskbar` | `false` | 要不要出現在工作列 |
 | `minimized` | `false` | 縮小了沒。使用者縮小 / 還原時輔助程式寫回來;寫 `false` 就把縮小的視窗叫回來(不搶焦點) |
+| `focus` | `false` | 搶鍵盤:開窗時是 `true`,或更新時從 `false` 變成 `true`,視窗就跳到最前面、拿到鍵盤焦點,頁面裡有 `autofocus` 的欄位接著就能打字(更新時沒有 `autofocus` 的頁面,焦點在頁面上但不在任何欄位)。做完輔助程式把它寫回 `false`,所以下次要再搶就再寫一次 `true`。沒設的視窗出現時不會搶走正在打字的地方。輔助程式 0.3.0 起 |
 
 沒列出的欄位會被忽略,所以可以放自己的東西。
 
-更新:把整個檔案寫成新的內容(不是只寫要改的欄位)。先讀回來再改,因為 `x` / `y` / `width` / `height` / `minimized` / `collapsed` 可能被輔助程式更新過(見下)。
+更新:把整個檔案寫成新的內容(不是只寫要改的欄位)。先讀回來再改,因為 `x` / `y` / `width` / `height` / `minimized` / `collapsed` / `focus` 可能被輔助程式更新過(見下)。
 
 ### 滑鼠在上面時的不透明度(`hoverOpacity`)
 
