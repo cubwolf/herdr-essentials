@@ -407,3 +407,30 @@ test("lib:Owner 的話、主席的回答、紀錄格式", () => {
   assert.equal(L.parseReply("claude", 'banner\n{"result":"hi","session_id":"s1"}\n').session, "s1");
   assert.throws(() => L.parseReply("claude", '{"is_error":true,"result":"no"}'), /no/);
 });
+
+test("Hermes:參數、唯讀守門、輸出", () => {
+  assert.equal(L.source("hermes-agent"), "hermes");
+  const ro = L.memberArgv({ agent: "hermes", session: "local-1", model: "anthropic/claude-sonnet-4.6" }, false);
+  assert.equal(ro.bin, "hermes");
+  assert.deepEqual(ro.args.slice(0, 6), ["chat", "--query-file", "-", "--format", "stream-json", "--source"]);
+  assert.ok(ro.args.join(" ").includes("-t web") && ro.args.join(" ").includes("--resume local-1") && ro.args.join(" ").includes("--model anthropic/claude-sonnet-4.6"));
+  assert.ok(!ro.args.includes("--yolo") && ro.guard, "唯讀輪有守門");
+  const yo = L.memberArgv({ agent: "hermes" }, true);
+  assert.ok(yo.args.includes("--yolo") && !yo.args.includes("-t") && !yo.guard && !yo.args.includes("--resume"));
+  const ch = L.chairArgv({ agent: "hermes" }, {});
+  assert.ok(ch.args.join(" ").includes("-t todo --ignore-rules"));
+  assert.equal(L.feed("hermes", "hi"), "hi", "提示照原樣進 stdin");
+  const s = { title: "t", members: [{ name: "h", space: "h", cwd: "/h", agent: "hermes" }, { name: "c", space: "c", cwd: "/c" }], round: 0, max_rounds: 3, allow_yolo: true };
+  const ask = { from: "chair", ask: "看一下", yolo: false };
+  assert.match(L.memberPrompt(s, s.members[0], "", ask), /只有網路搜尋,讀不到/);
+  assert.doesNotMatch(L.memberPrompt(s, s.members[0], "", { ...ask, yolo: true }), /只有網路搜尋/);
+  assert.doesNotMatch(L.memberPrompt(s, s.members[1], "", ask), /只有網路搜尋/, "Claude 讀得到檔,不加這句");
+  assert.match(L.memberPrompt({ ...s, direct: true }, s.members[0], "", { from: "owner", yolo: false }), /只有網路搜尋,讀不到/);
+  const tool = (name) => JSON.stringify({ type: "tool_use", name, input: {} });
+  for (const w of ["write_file", "patch", "terminal", "execute_code"]) assert.match(ro.guard(tool(w)), /唯讀輪裡 Hermes 要用/);
+  for (const r of ["read_file", "search_files", "web_search", "web_extract", "todo_list"]) assert.equal(ro.guard(tool(r)), null, r);
+  const ok = L.parseReply("hermes", '{"type": "system", "subtype": "init"}\n{"type": "text", "text": "po"}\n{"type": "result", "session_id": "local-abc", "exit_code": 0, "text": "pong"}\n');
+  assert.deepEqual(ok, { text: "pong", session: "local-abc", structured: null });
+  assert.throws(() => L.parseReply("hermes", '{"type": "result", "session_id": "", "exit_code": 1, "text": "", "error": "invalid_params"}'), /Hermes:invalid_params/);
+  assert.throws(() => L.parseReply("hermes", "Session: x"), /讀不懂 Hermes 的輸出/);
+});
