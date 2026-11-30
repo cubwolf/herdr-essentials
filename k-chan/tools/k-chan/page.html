@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { font: 13px system-ui, "Noto Sans CJK TC", sans-serif; color: #222; user-select: none;
+         background: linear-gradient(180deg, #fdf6ff 0%, #eef3ff 100%); }
+  .chip { position: absolute; top: 8px; left: 10px; right: 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: #555; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #30a46c; }
+  .chip b { font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip .sp { flex: 1; }
+  .chip button { width: 20px; height: 20px; border: 0; border-radius: 4px; background: transparent; color: #777; font-size: 12px; padding: 0; cursor: pointer; }
+  .chip button:hover { background: #ebe8f6; }
+  .bubble { position: absolute; top: 34px; left: 14px; right: 14px; background: #fff; border-radius: 12px; padding: 8px 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.12); line-height: 1.4; word-break: break-word; }
+  .bubble:after { content: ""; position: absolute; bottom: -7px; left: 50%; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; }
+  .bubble small { display: block; color: #888; font-size: 11px; margin-top: 2px; }
+  .char { position: absolute; left: 0; right: 0; top: 96px; height: 196px; display: grid; place-items: end center; cursor: pointer; }
+  .bar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .bar input { flex: 1; min-width: 0; border: 1px solid #d8d4e8; border-radius: 16px; padding: 6px 10px; font: inherit; background: #fff; user-select: text; }
+  .bar button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #7c6cf0; color: #fff; font-size: 14px; cursor: pointer; }
+  /* pop in, then wave */
+  .pop { animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { from { transform: translateY(40px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  .wave { transform-origin: 36px 52px; animation: wave .5s ease-in-out 6 alternate; }
+  @keyframes wave { from { transform: rotate(-12deg); } to { transform: rotate(18deg); } }
+  .bob { animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  .collapsed .full { display: none; }
+  .mini { display: none; position: absolute; inset: 0; border-radius: 50%; overflow: hidden; cursor: pointer; }
+  .collapsed .mini { display: block; }
+  .collapsed { background: #fdf6ff; }
+</style>
+<div class="full">
+  <div class="chip"><span class="dot"></span><b id="who">k-chan</b><span id="st">· done</span><span class="sp"></span>
+    <button id="mute" title="靜音 / 出聲">🔊</button><button id="min" title="收起">–</button><button id="x" title="關掉">✕</button></div>
+  <div class="bubble"><span id="line">…</span><small id="more"></small></div>
+  <div class="char" id="char" data-float-drag-click title="點一下:跳到那個 terminal;按住拖:移動"></div>
+  <div class="bar"><input id="say" placeholder="打字給它…(Enter 送出)"><button id="send" title="送進那個 terminal">➤</button></div>
+</div>
+<div class="mini" id="mini" data-float-drag-click title="點開"></div>
+<script>
+// The watcher (k-chan/tools/k-chan/watch.mjs) sends data { seq, state, name, address, line, more,
+// voice (data: URL or null), volume, muted }. Everything from it is shown as text, never as markup.
+const $ = (id) => document.getElementById(id);
+function chara(waving) {
+  const E = '" stroke="#f6d7c3" stroke-width="12" fill="none" stroke-linecap="round"/>';
+  const left = '<path d="M-36 52 q-10 22 -6 42' + E;
+  const right = '<g class="' + (waving ? "wave" : "") + '"><path d="M36 52 q28 -10 30 -52' + E + '<circle cx="66" cy="-2" r="8" fill="#f6d7c3"/></g>';
+  return `<svg class="bob" width="200" height="196" viewBox="-100 -96 200 196">
+    <ellipse cx="0" cy="96" rx="58" ry="6" fill="rgba(0,0,0,.08)"/>
+    <path d="M-44 96 q0 -64 44 -64 q44 0 44 64 z" fill="#7c6cf0"/>
+    <path d="M-58 -10 q-6 -70 58 -72 q64 2 58 72 q-4 40 -10 62 l-96 0 q-6 -22 -10 -62z" fill="#5b4a7a"/>
+    <ellipse cx="0" cy="2" rx="46" ry="44" fill="#fbe3d3"/>
+    <path d="M-48 -8 q10 -46 48 -46 q38 0 48 46 q-20 -26 -48 -28 q-28 2 -48 28z" fill="#5b4a7a"/>
+    <ellipse cx="-27" cy="14" rx="7" ry="4" fill="#f4b3c2" opacity=".7"/><ellipse cx="27" cy="14" rx="7" ry="4" fill="#f4b3c2" opacity=".7"/>
+    <path d="M-22 0 q6 -7 12 0 M10 0 q6 -7 12 0" stroke="#3a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path id="mouth" d="M-9 13 q9 12 18 0 z" fill="#b0506a"/>
+    <text x="-74" y="-46" font-size="18">✨</text>
+    ${left}${right}
+  </svg>`;
+}
+function face() {
+  return '<svg width="100%" height="100%" viewBox="-60 -62 120 120"><circle cx="0" cy="0" r="62" fill="#fdf6ff"/>'
+    + '<path d="M-58 -10 q-6 -70 58 -72 q64 2 58 72 q-4 40 -10 62 l-96 0 q-6 -22 -10 -62z" fill="#5b4a7a"/>'
+    + '<ellipse cx="0" cy="2" rx="46" ry="44" fill="#fbe3d3"/><path d="M-48 -8 q10 -46 48 -46 q38 0 48 46 q-20 -26 -48 -28 q-28 2 -48 28z" fill="#5b4a7a"/>'
+    + '<path d="M-22 0 q6 -7 12 0 M10 0 q6 -7 12 0" stroke="#3a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M-9 13 q9 12 18 0 z" fill="#b0506a"/></svg>';
+}
+$("char").innerHTML = chara(false);
+$("mini").innerHTML = face();
+
+// ---- voice: the character's own file, else a babble made from the line (no TTS in the webview)
+let ac = null;
+function audio() { if (!ac) ac = new AudioContext(); if (ac.state === "suspended") ac.resume(); return ac; }
+function babble(text, volume) {
+  const ctx = audio();
+  const chars = [...text].filter((c) => /[\p{L}\p{N}]/u.test(c)).slice(0, 24);
+  let t = ctx.currentTime + 0.05;
+  for (const c of chars) {
+    const code = c.codePointAt(0);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.value = 520 + (code % 7) * 45;               // same character, same pitch
+    o.frequency.linearRampToValueAtTime(o.frequency.value * 1.15, t + 0.06);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.18 * volume, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.08);
+    t += 0.085;
+  }
+  talk(t - ctx.currentTime);
+}
+function talk(secs) {                                       // move the mouth while speaking
+  const m = document.getElementById("mouth"); if (!m) return;
+  const end = performance.now() + secs * 1000;
+  (function step() {
+    const open = performance.now() < end && Math.floor(performance.now() / 90) % 2 === 0;
+    m.setAttribute("d", open ? "M-8 12 q8 14 16 0 z" : "M-9 13 q9 12 18 0 z");
+    if (performance.now() < end) requestAnimationFrame(step); else m.setAttribute("d", "M-9 13 q9 12 18 0 z");
+  })();
+}
+function speak(d) {
+  if (d.muted) return;
+  const volume = Number.isFinite(d.volume) ? d.volume : 0.8;
+  if (d.voice) {
+    const a = new Audio(d.voice); a.volume = volume;
+    a.onplaying = () => talk(Number.isFinite(a.duration) ? a.duration : 1.5);
+    a.play().catch(() => babble(d.line || "", volume));
+  } else babble(d.line || "", volume);
+}
+
+// ---- data from the watcher
+let cur = {}, lastSeq = null, muted = false;
+float.onData((d) => {
+  if (!d) return;
+  cur = d; muted = !!d.muted;
+  $("who").textContent = d.name || "k-chan";
+  $("st").textContent = "· " + (d.state || "done");
+  $("line").textContent = d.line || "";
+  $("more").textContent = d.more || "";
+  $("mute").textContent = muted ? "🔇" : "🔊";
+  if (d.seq !== lastSeq) {                                  // a new finish: pop, wave, speak
+    lastSeq = d.seq;
+    $("char").innerHTML = chara(true);
+    const c = $("char"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
+    speak(d);
+  }
+});
+float.onCollapsed((c) => document.body.classList.toggle("collapsed", !!c));
+
+// ---- what you do, back to the watcher
+$("char").addEventListener("click", () => float.send({ act: "go", address: cur.address }));
+$("mini").addEventListener("click", () => float.expand());
+$("min").addEventListener("click", () => float.collapse({ width: 64, height: 64 }));
+$("x").addEventListener("click", () => float.send({ act: "close" }));
+$("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊"; float.send({ act: "mute", on: muted }); });
+function send() {
+  const text = $("say").value.trim(); if (!text) return;
+  float.send({ act: "send", address: cur.address, text });
+  $("say").value = "";
+  $("line").textContent = "收到,幫你送過去了!"; $("more").textContent = "";
+}
+$("send").addEventListener("click", send);
+$("say").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) send(); });
+</script>
