@@ -15,7 +15,7 @@ import { spaces, exec, readTextFile, appHome, theme, props, closeOverlay, run, n
 
 const RUNNER = () => `${appHome().replace(/[\\/]+$/, "")}/tools/k-chat/runner.mjs`;
 // Where a model comes from (the same list as tools/k-chat/lib.mjs): the CLI started for it.
-const SOURCES = [["claude", "Claude", "claude"], ["codex", "Codex", "codex"], ["gemini", "Gemini", "agy"]];
+const SOURCES = [["claude", "Claude", "claude"], ["codex", "Codex", "codex"], ["gemini", "Gemini", "agy"], ["hermes", "Hermes", "hermes"]];
 const sourceId = (x) => x?.agent ?? "claude";
 const sourceLabel = (x) => `${SOURCES.find(([id]) => id === sourceId(x))?.[1] ?? x?.agent}${x?.model ? ` ${x.model}` : ""}`;
 const base = (p) => String(p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
@@ -49,7 +49,7 @@ export default class Chat extends View {
     this.topic = InputState.new({ placeholder: "主題,例:k-chat 要不要支援 Codex(檔名取其中的英數)" });
     this.opening = InputState.new({ placeholder: "開場:要大家討論什麼?" });
     this.rounds = InputState.new({ placeholder: "12", value: "12" });
-    this.have = null;         // which sources this machine's PATH has ({ claude, codex, gemini }), null: not asked yet
+    this.have = null;         // which sources this machine's PATH has ({ claude, codex, gemini, hermes }), null: not asked yet
     this.src = new Map();     // new form: space id → its member's source
     this.models = new Map();  // new form: space id → its member's model field
     this.chairSrc = "claude"; this.chairModel = InputState.new({ placeholder: "模型(空白 = 預設)", value: "sonnet" });

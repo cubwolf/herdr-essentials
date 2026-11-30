@@ -4,7 +4,7 @@
 // headless in its own folder (on its own machine), write the answer to doc/chat/<topic>.md.
 //
 //   runner.mjs new --repo DIR --topic NAME --members JSON [--title T] [--space S] [--say TEXT]
-//                  [--max-rounds N] [--chair-agent claude|codex|gemini] [--chair-model M] [--no-yolo]
+//                  [--max-rounds N] [--chair-agent claude|codex|gemini|hermes] [--chair-model M] [--no-yolo]
 //                  [--direct [--act]]   --direct: a plain conversation with the one member, no chair;
 //                                      --act: that agent may change files and run commands
 //                                      make the files, print the state path
@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 import * as L from "./lib.mjs";
 
-const BIN = { claude: process.env.K_CHAT_CLAUDE || "claude", codex: process.env.K_CHAT_CODEX || "codex", agy: process.env.K_CHAT_AGY || "agy" };
+const BIN = { claude: process.env.K_CHAT_CLAUDE || "claude", codex: process.env.K_CHAT_CODEX || "codex", agy: process.env.K_CHAT_AGY || "agy", hermes: process.env.K_CHAT_HERMES || "hermes" };
 const HC = process.env.K_CHAT_HC || "hc";
 const TICK = Number(process.env.K_CHAT_TICK) || 1000;
 const REOPEN = 6; // rounds an Owner message adds to a discussion that had ended
@@ -126,6 +126,7 @@ function host(statePath) {
 
   // The chair runs from an empty folder unless it is Claude (which gets no tools at all): the
   // others can't be started without theirs, so there is nothing there to read or change.
+  // On another machine it starts in that machine's home (no --cwd): it has no tools there either.
   let desk = null;
   const chair = async (schema, prompt) => {
     let cwd = s.repo, file = null;
@@ -133,7 +134,11 @@ function host(statePath) {
       cwd = desk ??= fs.mkdtempSync(path.join(os.tmpdir(), "k-chat-chair-"));
       fs.writeFileSync(file = path.join(cwd, "schema.json"), JSON.stringify(schema));
     }
-    return L.structured(await agent(L.chairArgv(s.chair, schema, file), { cwd, input: L.source(s.chair.agent) === "claude" ? prompt : `${prompt}\n\n只根據上面的內容直接回答,不要使用任何工具。`, timeout: 5 * 60000, stop: stopAsked }));
+    // Hermes takes no schema of its own: it gets it in the prompt, and structured() reads the JSON from its text.
+    const src = L.source(s.chair.agent);
+    const input = src === "claude" ? prompt
+      : `${prompt}\n\n只根據上面的內容直接回答,不要使用任何工具。${src === "hermes" ? `\n只輸出一個符合這個 JSON Schema 的 JSON 物件,前後不要有其他文字:\n${JSON.stringify(schema)}` : ""}`;
+    return L.structured(await agent(L.chairArgv(s.chair, schema, file), { cwd, input, timeout: 5 * 60000, stop: stopAsked }));
   };
 
   const pulse = setInterval(beat, 5000);
