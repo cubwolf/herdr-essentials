@@ -126,7 +126,6 @@ function host(statePath) {
 
   // The chair runs from an empty folder unless it is Claude (which gets no tools at all): the
   // others can't be started without theirs, so there is nothing there to read or change.
-  // On another machine it starts in that machine's home (no --cwd): it has no tools there either.
   let desk = null;
   const chair = async (schema, prompt) => {
     let cwd = s.repo, file = null;
