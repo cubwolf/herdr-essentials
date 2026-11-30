@@ -70,15 +70,31 @@ export function members(list, taken = []) {
   });
 }
 
+// The chair: its source and model, and the machine it answers on (null: this one, where the runner
+// is; else through hc exec, in that machine's home). The record and the runner stay here either way.
+// Codex can't chair elsewhere: it reads its schema from a file in its folder.
+export function machineName(x) {
+  const t = String(x ?? "").trim();
+  if (!t) return null;
+  if (!/^[A-Za-z0-9][\w.-]{0,62}$/.test(t)) throw new Error(`機器名稱不對:${t}`);
+  return t;
+}
+export function chairOf(agent, model, machine) {
+  const on = machineName(machine);
+  if (on && agent === "codex") throw new Error(`Codex 不能在別台機器(${on})當主席`);
+  return { agent, model, machine: on };
+}
+export const chairLabel = (c) => `${sourceLabel(c)}${c?.machine ? `(在 ${c.machine})` : ""}`;
+
 // direct: a plain conversation, the Owner and one agent, no chair (a second member brings the chair back).
 // act: in a direct conversation, whether that agent may change files and run commands (the Owner's switch).
-export function newState({ repo, topic, title, space, list, chairAgent, chairModel, maxRounds, allowYolo, direct, act }) {
+export function newState({ repo, topic, title, space, list, chairAgent, chairModel, chairMachine, maxRounds, allowYolo, direct, act }) {
   const agent = source(chairAgent);
   if (direct && (list ?? []).length !== 1) throw new Error("一般對話要剛好一個 agent");
   return {
     direct: Boolean(direct), act: Boolean(direct && act),
     k_chat: 1, topic: slug(topic), title: title || topic, repo, space: space || path.basename(repo),
-    chair: { agent, model: modelName(chairModel) ?? SOURCES[agent].chair }, allow_yolo: allowYolo !== false, max_rounds: Number(maxRounds) > 0 ? Number(maxRounds) : 12,
+    chair: chairOf(agent, modelName(chairModel) ?? SOURCES[agent].chair, chairMachine), allow_yolo: allowYolo !== false, max_rounds: Number(maxRounds) > 0 ? Number(maxRounds) : 12,
     round: 0, status: "running", now: { phase: "idle", who: null, since: Date.now() },
     members: members(list), queue: [], todos: [], failures: 0, runner: null,
   };
@@ -88,7 +104,7 @@ export function newState({ repo, topic, title, space, list, chairAgent, chairMod
 // turns; who spoke comes between the role and the time. Either side may append to the same file.
 export const header = (s, d = new Date()) => s.direct
   ? `# ${s.title}\n\n> k-chat 一般對話 · 開始於 ${day(d)} ${clock(d)} · 對象:${s.members.map((m) => `${m.name}@${m.space}(${sourceLabel(m)})`).join("、")}\n`
-  : `# ${s.title}\n\n> k-chat 討論群 · 開始於 ${day(d)} ${clock(d)} · 主席 ${sourceLabel(s.chair)} · 成員:${s.members.map((m) => `${m.name}@${m.space}(${sourceLabel(m)})`).join("、") || "(還沒有)"}\n`;
+  : `# ${s.title}\n\n> k-chat 討論群 · 開始於 ${day(d)} ${clock(d)} · 主席 ${chairLabel(s.chair)} · 成員:${s.members.map((m) => `${m.name}@${m.space}(${sourceLabel(m)})`).join("、") || "(還沒有)"}\n`;
 export const entry = (who, text, d = new Date()) => {
   const head = who === "owner" ? "🧑 Human" : who === "chair" ? "🤖 Assistant · 🪑 主席" : `🤖 Assistant · ${who.name}@${who.space}`;
   // What someone said can't start a new message: its own # and ## headings go down to ###.
