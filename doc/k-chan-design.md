@@ -1099,7 +1099,7 @@
 | 體積 | 多 three.js + three-vrm(約 1 MB 壓縮前) | 不影響這邊 |
 | 公開 | 只有程式;角色素材在 App home,不受影響 | 一樣 |
 
-會改成建議另開的情況:角色的程式要跟 #297 的影片產線共用(例如同一份「狀態 → 表情」邏輯也拿去做影片),那就該抽成兩邊都依賴的共用庫。
+會改成建議另開的情況:角色的程式要跟另一個專案(#297)共用(例如同一份「狀態 → 表情」邏輯也拿去做影片),那就該抽成兩邊都依賴的共用庫。
 
 ## 2. 視窗長怎樣
 
@@ -2894,7 +2894,7 @@
 ```jsonc
 {
   "schema": "k-chan/character@1",
-  "id": "abei-devlog",              // = 資料夾名,英數與 -
+  "id": "my-char",              // = 資料夾名,英數與 -
   "name": "（顯示名）",
   "role": "devlog",                 // 管哪一類,給互動 13
   "persona": {                      // 第一版只顯示;之後給回話 / TTS
@@ -2926,7 +2926,7 @@
 
 ```jsonc
 {
-  "character": "abei-devlog",
+  "character": "my-char",
   "voice": { "volume": 0.8, "when": "all" },   // all / blocked-only / mute
   "remindAfterMin": 5,
   "window": { "width": 260, "height": 340 }
