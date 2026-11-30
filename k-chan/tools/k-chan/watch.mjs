@@ -45,7 +45,7 @@ function writeJSON(p, v) {                                  // whole file at onc
   fs.writeFileSync(tmp, JSON.stringify(v, null, 2));
   fs.renameSync(tmp, p);
 }
-const run = (cmd, args) => new Promise((res) => execFile(cmd, args, { env: ENV, timeout: 15000, maxBuffer: 64 << 20 },
+const run = (cmd, args) => new Promise((res) => execFile(cmd, args, { env: ENV, timeout: 15000, maxBuffer: 64 << 20, windowsHide: true },
   (err, stdout, stderr) => res({ ok: !err, stdout: String(stdout || ""), stderr: String(stderr || err?.message || "") })));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
@@ -181,7 +181,7 @@ async function refresh() {
 }
 
 function follow() {                                          // hc events: any change → re-read the list
-  const p = spawn(HC, ["events", "--json"], { env: ENV, stdio: ["ignore", "pipe", "ignore"] });
+  const p = spawn(HC, ["events", "--json"], { env: ENV, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
   let timer = null;
   p.stdout.on("data", () => { clearTimeout(timer); timer = setTimeout(refresh, 300); });
   p.on("exit", () => { log("hc events ended; again in 5 s"); setTimeout(follow, 5000); });
@@ -208,7 +208,7 @@ if (cmd === "run") {
   if (pid && alive(pid)) { console.log("running"); process.exit(0); }
   fs.mkdirSync(D, { recursive: true });
   const out = fs.openSync(path.join(D, "watch.log"), "a");
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "run"], { env: ENV, detached: true, stdio: ["ignore", out, out] });
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "run"], { env: ENV, detached: true, stdio: ["ignore", out, out], windowsHide: true });
   child.unref();
   console.log("started");
 } else if (cmd === "stop") {
