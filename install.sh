@@ -32,6 +32,12 @@ if [ -L "$dst" ] || [ -d "$dst" ]; then rm -rf "$dst"; fi
 if [ "$MODE" = link ]; then ln -s "$HERE/k-chat/tools/k-chat" "$dst"; echo "tool: k-chat -> $HERE/k-chat/tools/k-chat"
 else mkdir -p "$dst"; cp -r "$HERE/k-chat/tools/k-chat/." "$dst/"; echo "tool: k-chat (copy)"; fi
 command -v node >/dev/null || echo "tool: 找不到 node(k-chat 的主持程式要 Node 18+)" >&2
+# k-chan 的監看程式(tools/k-chan/watch.mjs):agent 做完就在桌面跳出角色。只放好,不自動啟動:
+# node <App home>/tools/k-chan/watch.mjs start
+dst=$H/tools/k-chan
+if [ -L "$dst" ] || [ -d "$dst" ]; then rm -rf "$dst"; fi
+if [ "$MODE" = link ]; then ln -s "$HERE/k-chan/tools/k-chan" "$dst"; echo "tool: k-chan -> $HERE/k-chan/tools/k-chan"
+else mkdir -p "$dst"; cp -r "$HERE/k-chan/tools/k-chan/." "$dst/"; echo "tool: k-chan (copy)"; fi
 # k-float 的輔助程式(tools/k-float,Rust):這台自己建一支,float.js 從 App home 的 tools/k-float/target/release 找它。
 # link 模式整個資料夾 link 過去;複製模式只放執行檔(target/ 很大)。沒有 cargo 就跳過,k-float / k-note 會說找不到輔助程式。
 EXE=k-float; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) EXE=k-float.exe;; esac

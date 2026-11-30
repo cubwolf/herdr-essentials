@@ -11,6 +11,7 @@
 | `k-pick/` | 給 agent 指位置(像 DevPick) |
 | `k-chat/` | 多 agent 討論群與一般對話,含主持程式 `tools/k-chat` |
 | `k-float/` | 桌面浮動視窗 SDK(含輔助程式 `tools/k-float`,Rust)與便利貼 k-note |
+| `k-chan/` | agent 醬:agent 做完時,桌面跳出一個角色跟你招手、說一句話(監看程式 `tools/k-chan`,要 k-float)。第一版,見 `k-chan/RECIPE.md` |
 
 | mod | 做什麼 | 狀態 |
 |---|---|---|
