@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>k-chan mockup</title>
+<style>
+  :root { --win-w: 260px; --win-h: 340px; }
+  html, body { overflow: hidden; } body { margin: 0; padding: 28px 32px; font: 13px system-ui, "Noto Sans CJK TC", sans-serif; color: #222;
+         background: linear-gradient(135deg, #3b4a5c, #5d6f84); min-height: 100vh; box-sizing: border-box; }
+  h1 { margin: 0 0 18px; font-size: 15px; color: #e9eef4; font-weight: 600; letter-spacing: .5px; }
+  .row { display: flex; gap: 28px; align-items: flex-start; }
+  .cap { color: #dfe6ee; margin-top: 8px; font-size: 12px; text-align: center; width: var(--win-w); }
+  .win { position: relative; width: var(--win-w); height: var(--win-h); border-radius: 0; overflow: hidden;
+         background: linear-gradient(180deg, #fdf6ff 0%, #eef3ff 100%); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .chip { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; align-items: center; gap: 6px;
+          font-size: 11px; color: #555; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .chip b { font-weight: 600; color: #333; }
+  .chip .sp { flex: 1; }
+  .icon { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; color: #777; font-size: 12px; }
+  .bubble { position: absolute; top: 34px; left: 14px; right: 14px; background: #fff; border-radius: 12px; padding: 8px 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.12); font-size: 13px; line-height: 1.4; }
+  .bubble:after { content: ""; position: absolute; bottom: -7px; left: 50%; margin-left: -7px; border: 7px solid transparent;
+                  border-bottom: 0; border-top-color: #fff; }
+  .char { position: absolute; left: 0; right: 0; top: 92px; height: 196px; display: grid; place-items: end center; cursor: grab; }
+  .bar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .bar input { flex: 1; min-width: 0; border: 1px solid #d8d4e8; border-radius: 16px; padding: 6px 10px; font: inherit; background: #fff; }
+  .bar button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #7c6cf0; color: #fff; font-size: 14px; }
+  .bar button.min { background: #e6e3f3; color: #555; }
+  .menu { position: absolute; left: 104px; top: 96px; background: #fff; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.25);
+          padding: 4px 0; width: 150px; font-size: 12px; }
+  .menu div { padding: 6px 12px; } .menu div.on:before { content: "✓ "; color: #7c6cf0; } .menu div:not(.on):before { content: "   "; white-space: pre; }
+  .menu hr { border: 0; border-top: 1px solid #eee; margin: 4px 0; }
+  .menu .hl { background: #f1eefe; }
+  .mini { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; background: #fdf6ff; box-shadow: 0 6px 18px rgba(0,0,0,.35);
+          position: relative; }
+  .mini .badge { position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #e5484d; border: 2px solid #fff; }
+  .note { color: #c9d3de; font-size: 11px; margin-top: 18px; }
+</style>
+<h1>k-chan mockup · 桌面置頂小窗 260×340(角色是占位圖,實作用 VRM)</h1>
+<div class="row" id="row"></div>
+<div class="note">拖角色 = 移動視窗 · 點角色 = 跳到那個 terminal · 右鍵 = 選單 · – = 收起成小圓鈕</div>
+<script>
+const COLORS = { idle: "#8a94a6", working: "#f5a524", blocked: "#e5484d", done: "#30a46c" };
+// 占位角色(原創的簡單 SVG):表情與手勢依狀態改
+function chara(state, size = 1) {
+  const eyes = {
+    idle:    '<path d="M-22 -2 q6 4 12 0 M10 -2 q6 4 12 0" stroke="#3a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    working: '<circle cx="-16" cy="-2" r="4.5" fill="#3a2a4a"/><circle cx="16" cy="-2" r="4.5" fill="#3a2a4a"/><circle cx="-14.5" cy="-3.5" r="1.4" fill="#fff"/><circle cx="17.5" cy="-3.5" r="1.4" fill="#fff"/>',
+    blocked: '<circle cx="-16" cy="-1" r="5.5" fill="#3a2a4a"/><circle cx="16" cy="-1" r="5.5" fill="#3a2a4a"/><circle cx="-14" cy="-3" r="1.8" fill="#fff"/><circle cx="18" cy="-3" r="1.8" fill="#fff"/><path d="M-24 -12 l10 3 M24 -12 l-10 3" stroke="#3a2a4a" stroke-width="2.5" stroke-linecap="round"/>',
+    done:    '<path d="M-22 0 q6 -7 12 0 M10 0 q6 -7 12 0" stroke="#3a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  }[state];
+  const mouth = {
+    idle: '<path d="M-6 16 q6 4 12 0" stroke="#b0506a" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+    working: '<path d="M-5 17 h10" stroke="#b0506a" stroke-width="2.5" stroke-linecap="round"/>',
+    blocked: '<ellipse cx="0" cy="18" rx="5" ry="6" fill="#b0506a"/>',
+    done: '<path d="M-9 13 q9 12 18 0 z" fill="#b0506a"/>',
+  }[state];
+  const L = '<path d="M-36 52 ', R = '<path d="M36 52 ', E = '" stroke="#f6d7c3" stroke-width="12" fill="none" stroke-linecap="round"/>';
+  const arm = {
+    idle:    L + 'q-10 22 -6 42' + E + R + 'q10 22 6 42' + E,
+    working: '<rect x="-34" y="66" width="68" height="28" rx="3" fill="#4b4f63"/><rect x="-30" y="70" width="60" height="20" rx="2" fill="#8fd3ff" opacity=".6"/>' + L + 'q-6 24 18 26' + E + R + 'q6 24 -18 26' + E,
+    blocked: L + 'q-10 22 -6 42' + E + R + 'q28 -10 30 -52' + E,
+    done:    L + 'q-28 -14 -30 -54' + E + R + 'q28 -14 30 -54' + E,
+  }[state];
+  const extra = { blocked: '<text x="52" y="-40" font-size="26" fill="#e5484d" font-weight="700">!</text>',
+                  done: '<text x="-70" y="-44" font-size="18">✨</text><text x="50" y="-50" font-size="16">✨</text>',
+                  working: '<text x="46" y="-46" font-size="14" fill="#8a94a6">…</text>', idle: "" }[state];
+  return `<svg width="${200*size}" height="${196*size}" viewBox="-100 -96 200 196">
+    <ellipse cx="0" cy="96" rx="58" ry="6" fill="rgba(0,0,0,.08)"/>
+    <path d="M-44 150 q0 -64 44 -64 q44 0 44 64 z" fill="#7c6cf0" transform="translate(0,-54)"/>
+    <path d="M-58 -10 q-6 -70 58 -72 q64 2 58 72 q-4 40 -10 62 l-96 0 q-6 -22 -10 -62z" fill="#5b4a7a"/>
+    <ellipse cx="0" cy="2" rx="46" ry="44" fill="#fbe3d3"/>
+    <path d="M-48 -8 q10 -46 48 -46 q38 0 48 46 q-20 -26 -48 -28 q-28 2 -48 28z" fill="#5b4a7a"/>
+    <ellipse cx="-27" cy="14" rx="7" ry="4" fill="#f4b3c2" opacity=".7"/><ellipse cx="27" cy="14" rx="7" ry="4" fill="#f4b3c2" opacity=".7"/>
+    ${eyes}${mouth}${extra}
+    ${arm}
+  </svg>`;
+}
+function win({ state, term, text, menu, cap, typed }) {
+  return `<div><div class="win">
+    <div class="chip"><span class="dot" style="background:${COLORS[state]}"></span><b>${term}</b><span>· ${state}</span><span class="sp"></span><span class="icon">🔊</span></div>
+    <div class="bubble">${text}</div>
+    <div class="char">${chara(state)}</div>
+    <div class="bar"><input placeholder="打字給它…" value="${typed || ""}"><button title="送出">➤</button><button class="min" title="收起">–</button></div>
+    ${menu ? `<div class="menu"><div class="on">聲音:全部</div><div>聲音:只有 blocked</div><div>靜音</div><hr><div class="hl">滑鼠穿過角色</div><div>半透明</div><hr><div>換角色…</div><div>關閉</div></div>` : ""}
+  </div><div class="cap">${cap}</div></div>`;
+}
+row.innerHTML = [
+  win({ state: "working", term: "t7 my-app", text: "正在跑測試… 好了叫你 ☕", cap: "① working:專心打字" }),
+  win({ state: "blocked", term: "t7 my-app", text: "這邊要你決定一下!<br>(點我跳過去)", cap: "② blocked:揮手 + 出聲" }),
+  win({ state: "done", term: "t3 docs-site", text: "做完了~ PR 開好了", typed: "幫我開 PR", cap: "③ done:歡呼;下面正在打字給它" }),
+  win({ state: "idle", term: "t3 docs-site", text: "沒事做的話我先發呆喔", menu: true, cap: "④ 右鍵選單" }),
+  `<div><div style="height:138px"></div><div class="mini">${chara("blocked", .42).replace('<svg', '<svg style="margin:-4px 0 0 -10px"')}<span class="badge"></span></div><div class="cap" style="width:64px">⑤ 收起<br>(有紅點 = 卡住)</div></div>`,
+].join("");
+</script>

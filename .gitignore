@@ -6,3 +6,6 @@ devlog/
 shots/
 .claude/devlog.json
 .claude/settings.local.json
+
+# /discuss 的對話紀錄(porthole)只留本機,不進 git(repo 是公開的)
+doc/chat/
